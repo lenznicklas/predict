@@ -2,25 +2,58 @@ package models
 
 import (
 	"math"
+	"predict/data"
 	"sort"
 )
 
 const INITIAL_ELO = 1500.0
 
 type Elo struct {
-	Ratings       map[string]float64
-	History       map[string][]EloEntry
-	K             float64
-	HomeAdvantage float64
+	Ratings map[string]float64
+	History map[string][]EloEntry
+	Config  EloConfig
 }
 
-func NewElo() *Elo {
+func NewElo(config EloConfig) *Elo {
 	return &Elo{
-		Ratings:       make(map[string]float64),
-		History:       make(map[string][]EloEntry),
-		K:             20,
-		HomeAdvantage: 65,
+		Ratings: make(map[string]float64),
+		History: make(map[string][]EloEntry),
+		Config:  config,
 	}
+}
+
+func (e *Elo) Update(match data.Match) {
+	home := match.HomeTeam
+	away := match.AwayTeam
+
+	expected := e.ExpectedScore(home, away)
+	actual := ActualScore(match.HomeGoals, match.AwayGoals)
+
+	multiplier := GoalMultiplier(
+		match.HomeGoals,
+		match.AwayGoals,
+	)
+
+	delta := e.Config.K * multiplier * (actual - expected)
+
+	e.Ratings[home] += delta
+	e.Ratings[away] -= delta
+
+	e.History[home] = append(e.History[home], EloEntry{
+		Date:     match.Date,
+		Season:   match.Season,
+		Rating:   e.Ratings[home],
+		Change:   delta,
+		Opponent: away,
+	})
+
+	e.History[away] = append(e.History[away], EloEntry{
+		Date:     match.Date,
+		Season:   match.Season,
+		Rating:   e.Ratings[away],
+		Change:   -delta,
+		Opponent: home,
+	})
 }
 
 func (e *Elo) GetRating(team string) float64 {
@@ -35,7 +68,7 @@ func (e *Elo) GetRating(team string) float64 {
 }
 
 func (e *Elo) ExpectedScore(home, away string) float64 {
-	homeRating := e.GetRating(home) + e.HomeAdvantage
+	homeRating := e.GetRating(home) + e.Config.HomeAdvantage
 	awayRating := e.GetRating(away)
 
 	return 1 / (1 + math.Pow(
@@ -53,20 +86,6 @@ func ActualScore(homeGoals, awayGoals int) float64 {
 	}
 
 	return 0
-}
-
-func (e *Elo) Update(
-	home, away string,
-	homeGoals, awayGoals int,
-) {
-	expected := e.ExpectedScore(home, away)
-	actual := ActualScore(homeGoals, awayGoals)
-	multiplier := GoalMultiplier(homeGoals, awayGoals)
-
-	delta := e.K * multiplier * (actual - expected)
-
-	e.Ratings[home] += delta
-	e.Ratings[away] -= delta
 }
 
 type RankedTeam struct {
