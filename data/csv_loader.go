@@ -22,6 +22,7 @@ func ReadCSV(path string) ([][]string, error) {
 	defer file.Close()
 
 	reader := csv.NewReader(file)
+	reader.FieldsPerRecord = -1
 
 	return reader.ReadAll()
 }
@@ -31,10 +32,15 @@ func DownloadCSV(url, path string) error {
 		Timeout: 30 * time.Second,
 	}
 
-	response, err := client.Get(url)
+	request, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
+
+	request.Header.Set("User-Agent", "predict/0.1")
+	request.Header.Set("Accept", "text/csv, */*")
+
+	response, err := client.Do(request)
 
 	defer response.Body.Close()
 
