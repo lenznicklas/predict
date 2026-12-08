@@ -9,9 +9,11 @@ import (
 const INITIAL_ELO = 1500.0
 
 type Elo struct {
-	Ratings map[string]float64
-	History map[string][]EloEntry
-	Config  EloConfig
+	Ratings       map[string]float64
+	History       map[string][]EloEntry
+	Config        EloConfig
+	CurrentSeason string
+	FirstSeason   string
 }
 
 func NewElo(config EloConfig) *Elo {
@@ -29,10 +31,14 @@ func (e *Elo) Update(match data.Match) {
 	expected := e.ExpectedScore(home, away)
 	actual := ActualScore(match.HomeGoals, match.AwayGoals)
 
-	multiplier := GoalMultiplier(
-		match.HomeGoals,
-		match.AwayGoals,
-	)
+	multiplier := 1.0
+
+	if e.Config.UseGoalMultiplier {
+		multiplier = GoalMultiplier(
+			match.HomeGoals,
+			match.AwayGoals,
+		)
+	}
 
 	delta := e.Config.K * multiplier * (actual - expected)
 
@@ -60,8 +66,8 @@ func (e *Elo) GetRating(team string) float64 {
 	rating, exists := e.Ratings[team]
 
 	if !exists {
-		e.Ratings[team] = INITIAL_ELO
-		return INITIAL_ELO
+		e.Ratings[team] = e.Config.InitialRating
+		e.Ratings[team] = rating
 	}
 
 	return rating

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"predict/data"
+	"predict/evaluation"
 	"predict/models"
 )
 
@@ -18,16 +19,9 @@ func main() {
 		log.Fatal(err)
 	}
 
-	elo := models.NewElo()
+	elo := models.NewElo(models.DefaultEloConfig())
 
-	for _, match := range matches {
-		elo.Update(
-			match.HomeTeam,
-			match.AwayTeam,
-			match.HomeGoals,
-			match.AwayGoals,
-		)
-	}
+	elo.Train(matches)
 
 	fmt.Println("Matches:", len(matches))
 	fmt.Println("Teams:", len(elo.Ratings))
@@ -40,4 +34,16 @@ func main() {
 			team.Rating,
 		)
 	}
+
+	result := evaluation.Backtest(
+		matches,
+		models.DefaultEloConfig(),
+		"2015-2016",
+		"2022-2023",
+	)
+
+	fmt.Printf("Matches: %d\n", result.Matches)
+	fmt.Printf("MSE: %.6f\n", result.MSE)
+	fmt.Printf("MAE: %.6f\n", result.MAE)
+
 }
